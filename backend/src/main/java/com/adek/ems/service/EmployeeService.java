@@ -1,12 +1,12 @@
 package com.adek.ems.service;
 
-import com.adek.ems.entity.Employee;
-import com.adek.ems.repository.EmployeeRepository;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.stereotype.Service;
+
+import com.adek.ems.entity.Employee;
+import com.adek.ems.repository.EmployeeRepository;
 
 @Service
 public class EmployeeService {
@@ -33,19 +33,10 @@ public class EmployeeService {
         return employeeRepository.save(employee);
     }
 
-    // Delete employee by ID
-    public boolean deleteEmployee(Long employeeId) {
-
-        if (!employeeRepository.existsById(employeeId)) {
-            return false;
-        }
-
-        employeeRepository.deleteById(employeeId);
-        return true;
-    }
     // Update employee
     public Optional<Employee> updateEmployee(
-            Long employeeId, Employee updatedEmployee) {
+            Long employeeId,
+            Employee updatedEmployee) {
 
         return employeeRepository.findById(employeeId)
                 .map(existingEmployee -> {
@@ -76,5 +67,16 @@ public class EmployeeService {
 
                     return employeeRepository.save(existingEmployee);
                 });
+    }
+
+    // Delete employee by ID
+    public boolean deleteEmployee(Long employeeId) {
+
+        if (!employeeRepository.existsById(employeeId)) {
+            return false;
+        }
+
+        employeeRepository.deleteById(employeeId);
+        return true;
     }
 }

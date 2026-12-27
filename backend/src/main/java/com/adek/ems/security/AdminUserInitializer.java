@@ -33,15 +33,17 @@ public class AdminUserInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
 
-        if (password.isBlank()) {
-            System.out.println(
-                    "Admin account skipped: EMS_ADMIN_PASSWORD is not set."
-            );
+        // Check database first
+        if (userRepository.findByUsername(username).isPresent()) {
+            System.out.println("Admin user already exists.");
             return;
         }
 
-        if (userRepository.findByUsername(username).isPresent()) {
-            System.out.println("Admin user already exists.");
+        // Require password only when creating a new admin
+        if (password.isBlank()) {
+            System.out.println(
+                    "Admin account creation skipped: password is not configured."
+            );
             return;
         }
 
@@ -56,4 +58,3 @@ public class AdminUserInitializer implements CommandLineRunner {
         System.out.println("Initial HR account created successfully.");
     }
 }
-

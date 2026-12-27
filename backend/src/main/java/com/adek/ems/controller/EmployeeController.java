@@ -1,11 +1,13 @@
 package com.adek.ems.controller;
+
 import java.net.URI;
+import java.util.List;
+
 import com.adek.ems.entity.Employee;
 import com.adek.ems.service.EmployeeService;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/employees")
@@ -13,7 +15,6 @@ public class EmployeeController {
 
     private final EmployeeService employeeService;
 
-    // Constructor Injection
     public EmployeeController(EmployeeService employeeService) {
         this.employeeService = employeeService;
     }
@@ -26,11 +27,14 @@ public class EmployeeController {
 
     // Get employee by ID
     @GetMapping("/{id}")
-    public ResponseEntity<Employee> getEmployeeById(@PathVariable Long id) {
+    public ResponseEntity<Employee> getEmployeeById(
+            @PathVariable Long id) {
+
         return employeeService.getEmployeeById(id)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
+
     // Create new employee
     @PostMapping
     public ResponseEntity<Employee> createEmployee(
@@ -44,6 +48,7 @@ public class EmployeeController {
 
         return ResponseEntity.created(location).body(savedEmployee);
     }
+
     // Update employee
     @PutMapping("/{id}")
     public ResponseEntity<Employee> updateEmployee(
@@ -54,6 +59,7 @@ public class EmployeeController {
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
+
     // Delete employee
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteEmployee(
