@@ -3,11 +3,13 @@ package com.adek.ems.controller;
 import java.net.URI;
 import java.util.List;
 
-import com.adek.ems.entity.Employee;
-import com.adek.ems.service.EmployeeService;
+import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import com.adek.ems.entity.Employee;
+import com.adek.ems.service.EmployeeService;
 
 @RestController
 @RequestMapping("/api/employees")
@@ -38,13 +40,12 @@ public class EmployeeController {
     // Create new employee
     @PostMapping
     public ResponseEntity<Employee> createEmployee(
-            @RequestBody Employee employee) {
+            @Valid @RequestBody Employee employee) {
 
         Employee savedEmployee = employeeService.saveEmployee(employee);
 
         URI location = URI.create(
-                "/api/employees/" + savedEmployee.getEmployeeId()
-        );
+                "/api/employees/" + savedEmployee.getEmployeeId());
 
         return ResponseEntity.created(location).body(savedEmployee);
     }
@@ -53,7 +54,7 @@ public class EmployeeController {
     @PutMapping("/{id}")
     public ResponseEntity<Employee> updateEmployee(
             @PathVariable Long id,
-            @RequestBody Employee employee) {
+            @Valid @RequestBody Employee employee) {
 
         return employeeService.updateEmployee(id, employee)
                 .map(ResponseEntity::ok)

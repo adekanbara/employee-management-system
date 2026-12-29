@@ -1,44 +1,126 @@
+import { useState, useEffect } from "react";
+import "./App.css";
+import Sidebar from "./components/Sidebar";
+import Header from "./components/Header";
+import Dashboard from "./components/Dashboard";
+import EmployeeList from "./components/EmployeeList";
+import DepartmentList from "./components/DepartmentList";
+import Notification from "./components/Notification";
+const API_URL = "http://localhost:8080/api";
+const isTokenExpired = (token) => {
+  try {
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+    );
 
-import { useState, useEffect } from 'react'
-import './App.css'
-
-const API_URL = 'http://localhost:8080/api'
-
+    return !payload.exp || payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+};
 const INITIAL_EMPLOYEE = {
-  firstName: '',
-  lastName: '',
-  email: '',
-  phoneNumber: '',
-  jobTitle: '',
-  salary: '',
-  hireDate: '',
-  department: '',
-}
+  firstName: "",
+  lastName: "",
+  email: "",
+  phoneNumber: "",
+  jobTitle: "",
+  salary: "",
+  hireDate: "",
+  department: "",
+};
+const INITIAL_DEPARTMENT = {
+  departmentName: "",
+  description: "",
+};
 
 function App() {
   // Authentication states
   const [username, setUsername] = useState(
-    localStorage.getItem('username') || ''
-  )
-  const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [isLoggedIn, setIsLoggedIn] = useState(
-    !!localStorage.getItem('token')
-  )
+    localStorage.getItem("username") || "",
+  );
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => {
+    const token = localStorage.getItem("token");
 
+    if (!token || isTokenExpired(token)) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("username");
+      return false;
+    }
+
+    return true;
+  });
+  // Navigation state - stores the currently selected page
+  const [activePage, setActivePage] = useState("dashboard");
+  // Control mobile sidebar visibility
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  // Page titles for sidebar navigation
+  const pageTitles = {
+    dashboard: "Dashboard",
+    employees: "Employees",
+    departments: "Departments",
+    attendance: "Attendance",
+    settings: "Settings",
+  };
   // Employee states
-  const [employees, setEmployees] = useState([])
-  const [searchTerm, setSearchTerm] = useState('')
-  const [showEmployeeForm, setShowEmployeeForm] = useState(false)
-  const [loadingEmployees, setLoadingEmployees] = useState(false)
-  const [savingEmployee, setSavingEmployee] = useState(false)
-  const [newEmployee, setNewEmployee] = useState(INITIAL_EMPLOYEE)
-  const [editingEmployeeId, setEditingEmployeeId] = useState(null)
-  const [savingEdit, setSavingEdit] = useState(false)
+  const [employees, setEmployees] = useState([]);
+  // Notification state
+  const [notification, setNotification] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showEmployeeForm, setShowEmployeeForm] = useState(false);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
+  const [savingEmployee, setSavingEmployee] = useState(false);
+  const [newEmployee, setNewEmployee] = useState(INITIAL_EMPLOYEE);
+  const [editingEmployeeId, setEditingEmployeeId] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingEmployeeId, setDeletingEmployeeId] = useState(null);
+  // Employee delete confirmation modal state
+  const [employeeToDelete, setEmployeeToDelete] = useState(null);
+  // Department states
+  const [departments, setDepartments] = useState([]);
+  const [loadingDepartments, setLoadingDepartments] = useState(false);
+  const [showDepartmentForm, setShowDepartmentForm] = useState(false);
+  const [savingDepartment, setSavingDepartment] = useState(false);
+  const [newDepartment, setNewDepartment] = useState(INITIAL_DEPARTMENT);
+  // Department editing states
+  const [editingDepartmentId, setEditingDepartmentId] = useState(null);
+  const [savingDepartmentEdit, setSavingDepartmentEdit] = useState(false);
+  // Department deletion state
+  // Stores the ID of the Department currently being deleted
+  const [deletingDepartmentId, setDeletingDepartmentId] = useState(null);
+  // Department delete confirmation modal state
+  const [departmentToDelete, setDepartmentToDelete] = useState(null);
+  // Handle selecting a Department for editing
+  // Loads the selected Department data into the form
+  const handleEditDepartment = (department) => {
+    // Store the ID of the Department being edited
+    setEditingDepartmentId(department.departmentId);
 
+    // Load existing Department data into the form
+    setNewDepartment({
+      departmentName: department.departmentName,
+      description: department.description || "",
+    });
+
+    // Make sure the Department form is visible
+    setShowDepartmentForm(true);
+  };
+  // Handle canceling Add or Edit Department
+  // Resets the form and clears the editing state
+  const handleCancelDepartment = () => {
+    // Reset Department form data
+    setNewDepartment(INITIAL_DEPARTMENT);
+
+    // Clear the selected Department ID
+    setEditingDepartmentId(null);
+
+    // Close the Department form
+    setShowDepartmentForm(false);
+  };
   // Filter employees based on multiple criteria
   const filteredEmployees = employees.filter((employee) => {
-    const search = searchTerm.trim().toLowerCase()
+    const search = searchTerm.trim().toLowerCase();
 
     const searchableText = [
       employee.employeeId,
@@ -49,269 +131,710 @@ function App() {
       employee.jobTitle,
       employee.salary,
       employee.department,
-    ]
+    ];
 
     return searchableText.some((value) =>
-      String(value ?? '').toLowerCase().includes(search)
-    )
-  })
+      String(value ?? "")
+        .toLowerCase()
+        .includes(search),
+    );
+  });
 
   // Format salary as Indonesian Rupiah
   const formatSalary = (salary) => {
-    if (salary === null || salary === undefined || salary === '') {
-      return '-'
+    if (salary === null || salary === undefined || salary === "") {
+      return "-";
     }
 
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
       maximumFractionDigits: 0,
-    }).format(salary)
-  }
+    }).format(salary);
+  };
 
   // Fetch employee data
   const fetchEmployees = async () => {
-    setLoadingEmployees(true)
+    setLoadingEmployees(true);
 
     try {
       const response = await fetch(`${API_URL}/employees`, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
-      })
+      });
 
-      if (!response.ok) {
-        throw new Error('Gagal mengambil data karyawan')
+      // Check whether the token is invalid or expired
+      if (response.status === 401 || response.status === 403) {
+        handleLogout();
+        return;
       }
 
-      const data = await response.json()
-      setEmployees(data)
+      // Handle other API errors
+      if (!response.ok) {
+        throw new Error("Gagal mengambil data karyawan");
+      }
+
+      const data = await response.json();
+      setEmployees(data);
     } catch (error) {
-      console.error('Fetch Employees Error:', error)
-      alert('Gagal memuat data karyawan.')
+      // Log error for debugging
+      console.error("Fetch Employees Error:", error);
+
+      // Display employee loading error notification
+      setNotification({
+        type: "error",
+        message: "Failed to load employee data.",
+      });
     } finally {
-      setLoadingEmployees(false)
+      setLoadingEmployees(false);
     }
-  }
+  };
 
   // Load employees after login
   useEffect(() => {
     if (isLoggedIn) {
-      fetchEmployees()
+      fetchEmployees();
+      fetchDepartments();
     }
-  }, [isLoggedIn])
+  }, [isLoggedIn]);
 
   // Handle login
   const handleLogin = async (e) => {
-    e.preventDefault()
+    e.preventDefault();
 
     try {
       const response = await fetch(`${API_URL}/auth/login`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           username,
           password,
         }),
-      })
-
-      const data = await response.json()
+      });
 
       if (!response.ok) {
-        alert('Login gagal. Periksa username dan password.')
-        return
+        // Display login failure notification
+        setNotification({
+          type: "error",
+          message: "Login failed. Please check your username and password.",
+        });
+
+        return;
       }
 
-      localStorage.setItem('token', data.token)
-      localStorage.setItem('username', data.username)
+      // Read JSON response only after successful login
+      const data = await response.json();
 
-      setUsername(data.username)
-      setIsLoggedIn(true)
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("username", data.username);
+
+      setUsername(data.username);
+      setIsLoggedIn(true);
     } catch (error) {
-      console.error('Login Error:', error)
-      alert('Tidak dapat terhubung ke server.')
+      // Log error for debugging
+      console.error("Login Error:", error);
+
+      // Display login connection error notification
+      setNotification({
+        type: "error",
+        message: "Unable to connect to server.",
+      });
     }
-  }
+  };
 
   // Handle logout
   const handleLogout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('username')
+    localStorage.removeItem("token");
+    localStorage.removeItem("username");
 
-    setIsLoggedIn(false)
-    setUsername('')
-    setPassword('')
-    setEmployees([])
-    setShowEmployeeForm(false)
-    setEditingEmployeeId(null)
-    setNewEmployee(INITIAL_EMPLOYEE)
-  }
+    setIsLoggedIn(false);
+    setUsername("");
+    setPassword("");
+    setActivePage("dashboard");
+    setEmployees([]);
+    setShowEmployeeForm(false);
+    setEditingEmployeeId(null);
+    setNewEmployee(INITIAL_EMPLOYEE);
+  };
+  // Automatically log out when the JWT token expires
+  useEffect(() => {
+    // Do nothing if the user is not logged in
+    if (!isLoggedIn) return;
+
+    // Get the login token saved in localStorage
+    const token = localStorage.getItem("token");
+
+    // Log out immediately if the token is missing or expired
+    if (!token || isTokenExpired(token)) {
+      handleLogout();
+      return;
+    }
+
+    // Decode the token to read its expiration time
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+    );
+
+    // Calculate how many milliseconds remain before the token expires
+    const remainingTime = payload.exp * 1000 - Date.now();
+
+    // Schedule automatic logout when the token expires
+    const timeoutId = window.setTimeout(handleLogout, remainingTime);
+
+    // Cancel the scheduled logout when this effect is cleaned up
+    return () => window.clearTimeout(timeoutId);
+  }, [isLoggedIn]);
+
+  // Fetch all departments from the backend API
+  const fetchDepartments = async () => {
+    // Show loading state
+    setLoadingDepartments(true);
+
+    try {
+      // Send GET request to retrieve all Departments
+      const response = await fetch(`${API_URL}/departments`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
+
+      // Handle expired or invalid login session
+      if (response.status === 401 || response.status === 403) {
+        handleLogout();
+        return;
+      }
+
+      // Handle API errors
+      if (!response.ok) {
+        throw new Error("Failed to fetch departments.");
+      }
+
+      // Convert response into JSON
+      const data = await response.json();
+
+      // Save Department data into React state
+      setDepartments(data);
+    } catch (error) {
+      // Log error for debugging
+      console.error("Fetch Departments Error:", error);
+
+      // Display department loading error notification
+      setNotification({
+        type: "error",
+        message: "Failed to load department data.",
+      });
+    } finally {
+      // Stop loading state
+      setLoadingDepartments(false);
+    }
+  };
 
   // Handle employee input changes
   const handleEmployeeChange = (e) => {
-    const { name, value } = e.target
+    const { name, value } = e.target;
 
     setNewEmployee((previous) => ({
       ...previous,
       [name]: value,
-    }))
-  }
+    }));
+  };
+  // Handle changes in Department form inputs
+  // Updates department name and description in React state
+  const handleDepartmentChange = (event) => {
+    const { name, value } = event.target;
+
+    setNewDepartment((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+  // Handle adding a new Department
+  // Sends Department data to the backend API and saves it to the database
+  const handleAddDepartment = async (event) => {
+    // Prevent the browser from refreshing the page
+    event.preventDefault();
+
+    // Check that the Department Name is not empty
+    // Check that the Department Name is not empty
+    if (!newDepartment.departmentName.trim()) {
+      setNotification({
+        type: "error",
+        message: "Department name is required.",
+      });
+      return;
+    }
+
+    // Show loading state while saving
+    setSavingDepartment(true);
+
+    try {
+      // Send new Department data to the backend API
+      const response = await fetch(`${API_URL}/departments`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+        body: JSON.stringify(newDepartment),
+      });
+
+      // Handle expired or invalid login session
+      if (response.status === 401 || response.status === 403) {
+        handleLogout();
+        return;
+      }
+
+      // Handle API errors
+      // Handle API errors
+      if (!response.ok) {
+        // Read the error message returned by the backend
+        const errorMessage = await response.text();
+
+        // Show the specific error message
+        // Handle duplicate Department name
+        if (response.status === 409) {
+          setNotification({
+            type: "error",
+            message: errorMessage || "Department name already exists.",
+          });
+          return;
+        }
+
+        // Handle other API errors
+        throw new Error(errorMessage || "Failed to create Department.");
+      }
+
+      // Show Department creation success notification
+      setNotification({
+        type: "success",
+        message: "Department added successfully!",
+      });
+      // Reset form and close it
+      setNewDepartment(INITIAL_DEPARTMENT);
+      setShowDepartmentForm(false);
+
+      // Refresh Department list
+      await fetchDepartments();
+    } catch (error) {
+      // Log error for debugging
+      console.error("Add Department Error:", error);
+
+      // Display error notification
+      setNotification({
+        type: "error",
+        message: "Failed to add Department. Please try again.",
+      });
+    } finally {
+      // Stop loading state
+      setSavingDepartment(false);
+    }
+  };
+  // Handle updating an existing Department
+  // Sends updated Department data to the backend API
+  const handleUpdateDepartment = async (event) => {
+    // Prevent the browser from refreshing the page
+    event.preventDefault();
+
+    // Validate Department Name
+    if (!newDepartment.departmentName.trim()) {
+      setNotification({
+        type: "error",
+        message: "Department name is required.",
+      });
+      return;
+    }
+
+    // Show loading state while updating
+    setSavingDepartmentEdit(true);
+
+    try {
+      // Send updated Department data to the backend API
+      const response = await fetch(
+        `${API_URL}/departments/${editingDepartmentId}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
+          body: JSON.stringify(newDepartment),
+        },
+      );
+
+      // Handle expired or invalid login session
+      if (response.status === 401 || response.status === 403) {
+        handleLogout();
+        return;
+      }
+
+      // Handle API errors and display the actual server response
+      if (!response.ok) {
+        const errorMessage = await response.text();
+
+        // Display a specific message for duplicate Department names
+        // Handle duplicate Department name
+        if (response.status === 409) {
+          setNotification({
+            type: "error",
+            message: "Department name already exists. Please use another name.",
+          });
+          return;
+        }
+        // Display other API errors
+        console.error(
+          "Update Department Error:",
+          response.status,
+          errorMessage,
+        );
+
+        // Show error notification
+        setNotification({
+          type: "error",
+          message: `Failed to update Department: ${errorMessage}`,
+        });
+
+        return;
+      }
+      // Show Department update success notification
+      setNotification({
+        type: "success",
+        message: "Department updated successfully!",
+      });
+
+      // Reset form and editing state
+      setNewDepartment(INITIAL_DEPARTMENT);
+      setEditingDepartmentId(null);
+      setShowDepartmentForm(false);
+
+      // Refresh Department list
+      await fetchDepartments();
+    } catch (error) {
+      // Log error for debugging
+      console.error("Update Department Error:", error);
+
+      // Display error notification
+      setNotification({
+        type: "error",
+        message: "Failed to update Department. Please try again.",
+      });
+    } finally {
+      // Stop loading state
+      setSavingDepartmentEdit(false);
+    }
+  };
+  // Handle deleting an existing Department
+  // Sends a DELETE request to the backend API
+  // Handle selecting a Department for deletion
+  const handleDeleteDepartment = (department) => {
+    // Store selected Department for delete confirmation
+    setDepartmentToDelete(department);
+  };
+  // Confirm and delete selected Department
+  const confirmDeleteDepartment = async () => {
+    // Stop if no Department has been selected
+    if (!departmentToDelete) return;
+
+    // Get selected Department information
+    const department = departmentToDelete;
+    const departmentId = department.departmentId;
+
+    // Show deleting state
+    setDeletingDepartmentId(departmentId);
+
+    try {
+      // Send DELETE request to backend API
+      const response = await fetch(`${API_URL}/departments/${departmentId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
+
+      // Handle expired or invalid login session
+      if (response.status === 401 || response.status === 403) {
+        handleLogout();
+        return;
+      }
+
+      // Handle deletion errors
+      if (!response.ok) {
+        const errorMessage = await response.text();
+        console.error(
+          "Delete Department Error:",
+          response.status,
+          errorMessage,
+        );
+
+        setNotification({
+          type: "error",
+          message:
+            errorMessage || "Failed to delete Department. Please try again.",
+        });
+
+        return;
+      }
+
+      // Show success notification
+      setNotification({
+        type: "success",
+        message: `Department ${department.departmentName} deleted successfully!`,
+      });
+
+      // Close confirmation modal
+      setDepartmentToDelete(null);
+
+      // Refresh Department list
+      await fetchDepartments();
+    } catch (error) {
+      // Handle connection errors
+      console.error("Delete Department Error:", error);
+
+      setNotification({
+        type: "error",
+        message: "Unable to connect to server.",
+      });
+    } finally {
+      // Reset deleting state
+      setDeletingDepartmentId(null);
+    }
+  };
 
   // Open employee edit form
   const handleEditClick = (employee) => {
-    setEditingEmployeeId(employee.employeeId)
+    setEditingEmployeeId(employee.employeeId);
 
     setNewEmployee({
-      firstName: employee.firstName || '',
-      lastName: employee.lastName || '',
-      email: employee.email || '',
-      phoneNumber: employee.phoneNumber || '',
-      jobTitle: employee.jobTitle || '',
-      salary: employee.salary ?? '',
-      hireDate: employee.hireDate || '',
-      department: employee.department || '',
-    })
+      firstName: employee.firstName || "",
+      lastName: employee.lastName || "",
+      email: employee.email || "",
+      phoneNumber: employee.phoneNumber || "",
+      jobTitle: employee.jobTitle || "",
+      salary: employee.salary ?? "",
+      hireDate: employee.hireDate || "",
+      department: employee.department || "",
+    });
 
-    setShowEmployeeForm(true)
-  }
+    setShowEmployeeForm(true);
+  };
 
   // Handle add employee
   const handleAddEmployee = async (e) => {
-    e.preventDefault()
-    setSavingEmployee(true)
+    e.preventDefault();
+    setSavingEmployee(true);
 
     const employeeData = {
       ...newEmployee,
-      salary:
-        newEmployee.salary === ''
-          ? null
-          : Number(newEmployee.salary),
-    }
+      salary: newEmployee.salary === "" ? null : Number(newEmployee.salary),
+    };
 
     try {
       const response = await fetch(`${API_URL}/employees`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
         body: JSON.stringify(employeeData),
-      })
+      });
 
       if (!response.ok) {
-        const errorText = await response.text()
-        console.error('Add Employee Error:', errorText)
+        const errorText = await response.text();
 
-        alert(
-          'Gagal menambahkan karyawan. Periksa data dan pastikan email belum digunakan.'
-        )
-        return
+        console.error("Add Employee Error:", response.status, errorText);
+
+        if (response.status === 409) {
+          // Display duplicate email notification
+          setNotification({
+            type: "error",
+            message:
+              "Email address already exists. Please use a different email.",
+          });
+
+          return;
+        }
+        // Display other API errors
+        setNotification({
+          type: "error",
+          message: `Failed to add employee: ${errorText}`,
+        });
+
+        return;
       }
 
-      alert('Karyawan berhasil ditambahkan!')
+      // Display employee creation success notification
+      setNotification({
+        type: "success",
+        message: "Employee added successfully!",
+      });
 
-      setNewEmployee(INITIAL_EMPLOYEE)
-      setShowEmployeeForm(false)
+      setNewEmployee(INITIAL_EMPLOYEE);
+      setShowEmployeeForm(false);
 
-      await fetchEmployees()
+      await fetchEmployees();
     } catch (error) {
-      console.error('Add Employee Error:', error)
-      alert('Tidak dapat terhubung ke server.')
+      // Log error for debugging
+      console.error("Add Employee Error:", error);
+
+      // Display connection error notification
+      setNotification({
+        type: "error",
+        message: "Unable to connect to server.",
+      });
     } finally {
-      setSavingEmployee(false)
+      setSavingEmployee(false);
     }
-  }
+  };
 
   // Handle update employee
   const handleUpdateEmployee = async (e) => {
-    e.preventDefault()
-    setSavingEdit(true)
+    e.preventDefault();
+    setSavingEdit(true);
 
     const employeeData = {
       ...newEmployee,
-      salary:
-        newEmployee.salary === ''
-          ? null
-          : Number(newEmployee.salary),
-    }
+      salary: newEmployee.salary === "" ? null : Number(newEmployee.salary),
+    };
 
     try {
       const response = await fetch(
         `${API_URL}/employees/${editingEmployeeId}`,
         {
-          method: 'PUT',
+          method: "PUT",
           headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
           },
           body: JSON.stringify(employeeData),
-        }
-      )
+        },
+      );
 
       if (!response.ok) {
-        const errorText = await response.text()
-        console.error('Update Employee Error:', errorText)
+        const errorText = await response.text();
 
-        alert('Gagal memperbarui data karyawan.')
-        return
+        console.error("Update Employee Error:", response.status, errorText);
+
+        // Display a specific message for duplicate email addresses
+        if (response.status === 409) {
+          // Display duplicate email notification
+          setNotification({
+            type: "error",
+            message:
+              "Email address already exists. Please use a different email.",
+          });
+
+          return;
+        }
+
+        // Display other API errors
+        setNotification({
+          type: "error",
+          message: `Failed to update employee: ${errorText}`,
+        });
+
+        return;
       }
 
-      alert('Data karyawan berhasil diperbarui!')
+      // Display employee update success notification
+      setNotification({
+        type: "success",
+        message: "Employee updated successfully!",
+      });
 
-      setEditingEmployeeId(null)
-      setNewEmployee(INITIAL_EMPLOYEE)
-      setShowEmployeeForm(false)
+      setEditingEmployeeId(null);
+      setNewEmployee(INITIAL_EMPLOYEE);
+      setShowEmployeeForm(false);
 
-      await fetchEmployees()
+      await fetchEmployees();
     } catch (error) {
-      console.error('Update Employee Error:', error)
-      alert('Tidak dapat terhubung ke server.')
+      // Log error for debugging
+      console.error("Update Employee Error:", error);
+
+      // Display connection error notification
+      setNotification({
+        type: "error",
+        message: "Unable to connect to server.",
+      });
     } finally {
-      setSavingEdit(false)
+      setSavingEdit(false);
     }
-  }
+  };
 
   // Handle delete employee
-  const handleDeleteEmployee = async (employeeId) => {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this employee?'
-    )
+  const handleDeleteEmployee = (employee) => {
+    // Store selected employee for delete confirmation
+    setEmployeeToDelete(employee);
+  };
+  // Confirm and delete selected employee
+  const confirmDeleteEmployee = async () => {
+    // Stop if no employee has been selected
+    if (!employeeToDelete) return;
 
-    if (!confirmed) {
-      return
-    }
+    // Get selected employee information
+    const employee = employeeToDelete;
+    const employeeId = employee.employeeId;
+
+    // Show deleting state
+    setDeletingEmployeeId(employeeId);
 
     try {
-      const response = await fetch(
-        `${API_URL}/employees/${employeeId}`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-          },
-        }
-      )
+      // Send delete request to backend
+      const response = await fetch(`${API_URL}/employees/${employeeId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
 
+      // Handle deletion errors
       if (!response.ok) {
-        alert('Gagal menghapus data karyawan.')
-        return
+        const errorText = await response.text();
+        console.error("Delete Employee Error:", response.status, errorText);
+
+        setNotification({
+          type: "error",
+          message: "Failed to delete employee. Please try again.",
+        });
+
+        return;
       }
 
-      alert('Karyawan berhasil dihapus!')
+      // Show success notification
+      setNotification({
+        type: "success",
+        message: `Employee ${employee.firstName} ${employee.lastName} deleted successfully!`,
+      });
 
-      await fetchEmployees()
+      // Close confirmation modal
+      setEmployeeToDelete(null);
+
+      // Refresh employee list
+      await fetchEmployees();
     } catch (error) {
-      console.error('Delete Employee Error:', error)
-      alert('Tidak dapat terhubung ke server.')
-    }
-  }
+      // Handle connection errors
+      console.error("Delete Employee Error:", error);
 
+      setNotification({
+        type: "error",
+        message: "Unable to connect to server.",
+      });
+    } finally {
+      // Reset deleting state
+      setDeletingEmployeeId(null);
+    }
+  };
   // Login Page
   if (!isLoggedIn) {
     return (
       <div className="login-page">
+        {/* Display application notifications on Login Page */}
+        <Notification
+          notification={notification}
+          onClose={() => setNotification(null)}
+        />
         <div className="login-card">
           <div className="login-brand">
             <div className="brand-icon">EMS</div>
@@ -343,7 +866,7 @@ function App() {
 
               <div className="password-wrapper">
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -355,7 +878,7 @@ function App() {
                   className="show-password"
                   onClick={() => setShowPassword(!showPassword)}
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
 
@@ -373,469 +896,294 @@ function App() {
               </button>
             </form>
 
-            <p className="login-footer">
-              © 2026 Employee Management System
-            </p>
+            <p className="login-footer">© 2026 Employee Management System</p>
           </div>
         </div>
       </div>
-    )
+    );
   }
 
   // Dashboard Page
   return (
-    <div className="d-flex min-vh-100 bg-light">
+    <div className="dashboard d-flex min-vh-100 bg-light">
       {/* Sidebar */}
-      <aside
-        className="bg-dark text-white p-4"
-        style={{ width: '250px' }}
-      >
-        <div className="d-flex align-items-center gap-3 mb-2">
-          <div className="dashboard-logo">
-            <i className="bi bi-people-fill"></i>
-          </div>
-
-          <div>
-            <h3 className="fw-bold mb-0">EMS</h3>
-            <small className="text-secondary">
-              Employee Management
-            </small>
-          </div>
-        </div>
-
-        <hr className="border-secondary my-4" />
-
-        <nav className="nav flex-column gap-2">
-          <a
-            className="nav-link active text-white bg-primary rounded"
-            href="#dashboard"
-          >
-            <i className="bi bi-grid me-2"></i>
-            Dashboard
-          </a>
-
-          <a className="nav-link text-white" href="#employees">
-            <i className="bi bi-people me-2"></i>
-            Employees
-          </a>
-
-          <a className="nav-link text-white" href="#departments">
-            <i className="bi bi-building me-2"></i>
-            Departments
-          </a>
-
-          <a className="nav-link text-white" href="#attendance">
-            <i className="bi bi-calendar-check me-2"></i>
-            Attendance
-          </a>
-
-          <a className="nav-link text-white" href="#settings">
-            <i className="bi bi-gear me-2"></i>
-            Settings
-          </a>
-        </nav>
-      </aside>
+      {/* Sidebar */}
+      <Sidebar
+        activePage={activePage}
+        setActivePage={setActivePage}
+        isMobileSidebarOpen={isMobileSidebarOpen}
+        setIsMobileSidebarOpen={setIsMobileSidebarOpen}
+      />
 
       {/* Main Content */}
       <main className="flex-grow-1 p-4">
         {/* Header */}
-        <header className="d-flex justify-content-between align-items-center mb-4">
-          <div>
-            <h2 className="fw-bold mb-1">Dashboard</h2>
-            <p className="text-secondary mb-0">
-              Welcome back, {username}!
-            </p>
-          </div>
+        <Header
+          title={pageTitles[activePage]}
+          username={username}
+          onLogout={handleLogout}
+          onMenuClick={() => setIsMobileSidebarOpen(true)}
+        />
+        {/* Display application notifications on Dashboard */}
+        <Notification
+          notification={notification}
+          onClose={() => setNotification(null)}
+        />
 
-          <div className="d-flex align-items-center gap-3">
-            <div className="d-flex align-items-center gap-2">
-              <i className="bi bi-person-circle fs-3 text-primary"></i>
+        {/* Employee Delete Confirmation Modal */}
+        {employeeToDelete && (
+          <div
+            className="modal d-block"
+            tabIndex="-1"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deleteEmployeeModalLabel"
+            style={{
+              backgroundColor: "rgba(15, 23, 42, 0.55)",
+              zIndex: 1055,
+            }}
+          >
+            <div className="modal-dialog modal-dialog-centered" role="document">
+              <div className="modal-content border-0 shadow">
+                {/* Modal Header */}
+                <div className="modal-header border-0 pb-0">
+                  <div className="d-flex align-items-center gap-3">
+                    <div className="rounded-circle bg-danger-subtle text-danger p-3">
+                      <i className="bi bi-exclamation-triangle-fill fs-4"></i>
+                    </div>
 
-              <div>
-                <strong>{username}</strong>
-                <div className="small text-secondary">
-                  Administrator
-                </div>
-              </div>
-            </div>
-
-            <button
-              className="btn btn-outline-danger btn-sm"
-              onClick={handleLogout}
-            >
-              <i className="bi bi-box-arrow-right me-1"></i>
-              Logout
-            </button>
-          </div>
-        </header>
-
-        {/* Dashboard Statistics */}
-        <div className="row g-4">
-          <div className="col-md-6 col-xl-3">
-            <div className="card border-0 shadow-sm p-3">
-              <div className="text-secondary">
-                Total Employees
-              </div>
-
-              <h2 className="fw-bold mt-2 mb-0">
-                {loadingEmployees ? '...' : employees.length}
-              </h2>
-
-              <i className="bi bi-people fs-3 text-primary mt-2"></i>
-            </div>
-          </div>
-
-          <div className="col-md-6 col-xl-3">
-            <div className="card border-0 shadow-sm p-3">
-              <div className="text-secondary">
-                Departments
-              </div>
-
-              <h2 className="fw-bold mt-2 mb-0">0</h2>
-
-              <i className="bi bi-building fs-3 text-success mt-2"></i>
-            </div>
-          </div>
-
-          <div className="col-md-6 col-xl-3">
-            <div className="card border-0 shadow-sm p-3">
-              <div className="text-secondary">
-                Present Today
-              </div>
-
-              <h2 className="fw-bold mt-2 mb-0">0</h2>
-
-              <i className="bi bi-calendar-check fs-3 text-info mt-2"></i>
-            </div>
-          </div>
-
-          <div className="col-md-6 col-xl-3">
-            <div className="card border-0 shadow-sm p-3">
-              <div className="text-secondary">
-                Pending Requests
-              </div>
-
-              <h2 className="fw-bold mt-2 mb-0">0</h2>
-
-              <i className="bi bi-clock-history fs-3 text-warning mt-2"></i>
-            </div>
-          </div>
-        </div>
-
-        {/* Employee List */}
-        <div
-          id="employees"
-          className="card border-0 shadow-sm mt-4 p-4"
-        >
-          <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3">
-            <h5 className="fw-bold mb-0">Employee List</h5>
-
-            <div className="input-group" style={{ width: '280px' }}>
-              <span className="input-group-text bg-white">
-                <i className="bi bi-search"></i>
-              </span>
-
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search employees..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-
-            <button
-              className="btn btn-primary"
-              onClick={() => {
-                setEditingEmployeeId(null)
-                setNewEmployee(INITIAL_EMPLOYEE)
-                setShowEmployeeForm(!showEmployeeForm)
-              }}
-            >
-              <i className="bi bi-plus-lg me-2"></i>
-              {showEmployeeForm ? 'Close Form' : 'Add Employee'}
-            </button>
-          </div>
-
-          {/* Add / Edit Employee Form */}
-          {showEmployeeForm && (
-            <div className="card bg-light border-0 p-4 mb-4">
-              <h5 className="fw-bold mb-1">
-                {editingEmployeeId ? 'Edit Employee' : 'Add New Employee'}
-              </h5>
-
-              <p className="text-secondary mb-4">
-                {editingEmployeeId
-                  ? 'Update the employee information below.'
-                  : 'Enter the employee information below.'}
-              </p>
-
-              <form
-                onSubmit={
-                  editingEmployeeId
-                    ? handleUpdateEmployee
-                    : handleAddEmployee
-                }
-              >
-                <div className="row g-3">
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      First Name *
-                    </label>
-
-                    <input
-                      type="text"
-                      name="firstName"
-                      className="form-control"
-                      value={newEmployee.firstName}
-                      onChange={handleEmployeeChange}
-                      maxLength="50"
-                      required
-                    />
+                    <h5 className="modal-title" id="deleteEmployeeModalLabel">
+                      Delete Employee?
+                    </h5>
                   </div>
 
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      Last Name *
-                    </label>
-
-                    <input
-                      type="text"
-                      name="lastName"
-                      className="form-control"
-                      value={newEmployee.lastName}
-                      onChange={handleEmployeeChange}
-                      maxLength="50"
-                      required
-                    />
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      Email *
-                    </label>
-
-                    <input
-                      type="email"
-                      name="email"
-                      className="form-control"
-                      value={newEmployee.email}
-                      onChange={handleEmployeeChange}
-                      maxLength="100"
-                      required
-                    />
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      Phone Number *
-                    </label>
-
-                    <input
-                      type="tel"
-                      name="phoneNumber"
-                      className="form-control"
-                      value={newEmployee.phoneNumber}
-                      onChange={handleEmployeeChange}
-                      maxLength="20"
-                      required
-                    />
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      Job Title *
-                    </label>
-
-                    <input
-                      type="text"
-                      name="jobTitle"
-                      className="form-control"
-                      value={newEmployee.jobTitle}
-                      onChange={handleEmployeeChange}
-                      maxLength="100"
-                      required
-                    />
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      Department *
-                    </label>
-
-                    <input
-                      type="text"
-                      name="department"
-                      className="form-control"
-                      value={newEmployee.department}
-                      onChange={handleEmployeeChange}
-                      maxLength="100"
-                      required
-                    />
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      Salary *
-                    </label>
-
-                    <input
-                      type="number"
-                      name="salary"
-                      className="form-control"
-                      value={newEmployee.salary}
-                      onChange={handleEmployeeChange}
-                      min="0.01"
-                      step="0.01"
-                      required
-                    />
-
-                    <small className="text-secondary">
-                      Salary must be greater than 0.
-                    </small>
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      Hire Date *
-                    </label>
-
-                    <input
-                      type="date"
-                      name="hireDate"
-                      className="form-control"
-                      value={newEmployee.hireDate}
-                      onChange={handleEmployeeChange}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="d-flex gap-2 mt-4">
                   <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={savingEmployee || savingEdit}
+                    type="button"
+                    className="btn-close"
+                    aria-label="Close"
+                    onClick={() => setEmployeeToDelete(null)}
+                    disabled={deletingEmployeeId !== null}
+                  ></button>
+                </div>
+
+                {/* Modal Body */}
+                <div className="modal-body">
+                  Are you sure you want to delete{" "}
+                  <strong>
+                    {employeeToDelete.firstName} {employeeToDelete.lastName}
+                  </strong>{" "}
+                  (ID: <strong>{employeeToDelete.employeeId}</strong>)? This
+                  action cannot be undone.
+                </div>
+
+                {/* Modal Footer */}
+                <div className="modal-footer border-0 pt-0">
+                  <button
+                    type="button"
+                    className="btn btn-light"
+                    onClick={() => setEmployeeToDelete(null)}
+                    disabled={deletingEmployeeId !== null}
                   >
-                    {savingEmployee || savingEdit ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
-                        Saving...
-                      </>
-                    ) : (
-                      <>
-                        <i className="bi bi-check-lg me-2"></i>
-                        {editingEmployeeId
-                          ? 'Update Employee'
-                          : 'Save Employee'}
-                      </>
-                    )}
+                    Cancel
                   </button>
 
                   <button
                     type="button"
-                    className="btn btn-outline-secondary"
-                    disabled={savingEmployee || savingEdit}
-                    onClick={() => {
-                      setShowEmployeeForm(false)
-                      setEditingEmployeeId(null)
-                      setNewEmployee(INITIAL_EMPLOYEE)
-                    }}
+                    className="btn btn-danger"
+                    onClick={confirmDeleteEmployee}
+                    disabled={deletingEmployeeId !== null}
+                  >
+                    {deletingEmployeeId === employeeToDelete.employeeId ? (
+                      <>
+                        <span
+                          className="spinner-border spinner-border-sm me-2"
+                          aria-hidden="true"
+                        ></span>
+                        Deleting...
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-trash me-2"></i>
+                        Delete Employee
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* Department Delete Confirmation Modal */}
+        {departmentToDelete && (
+          <div
+            className="modal d-block"
+            tabIndex="-1"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deleteDepartmentModalLabel"
+            style={{
+              backgroundColor: "rgba(15, 23, 42, 0.55)",
+              zIndex: 1055,
+            }}
+          >
+            <div className="modal-dialog modal-dialog-centered" role="document">
+              <div className="modal-content border-0 shadow">
+                {/* Modal Header */}
+                <div className="modal-header border-0 pb-0">
+                  <div className="d-flex align-items-center gap-3">
+                    <div className="rounded-circle bg-danger-subtle text-danger p-3">
+                      <i className="bi bi-exclamation-triangle-fill fs-4"></i>
+                    </div>
+
+                    <h5 className="modal-title" id="deleteDepartmentModalLabel">
+                      Delete Department?
+                    </h5>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Close"
+                    onClick={() => setDepartmentToDelete(null)}
+                    disabled={deletingDepartmentId !== null}
+                  ></button>
+                </div>
+
+                {/* Modal Body */}
+                <div className="modal-body">
+                  Are you sure you want to delete{" "}
+                  <strong>{departmentToDelete.departmentName}</strong> (ID:{" "}
+                  <strong>{departmentToDelete.departmentId}</strong>)? This
+                  action cannot be undone.
+                </div>
+
+                {/* Modal Footer */}
+                <div className="modal-footer border-0 pt-0">
+                  <button
+                    type="button"
+                    className="btn btn-light"
+                    onClick={() => setDepartmentToDelete(null)}
+                    disabled={deletingDepartmentId !== null}
                   >
                     Cancel
                   </button>
+
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={confirmDeleteDepartment}
+                    disabled={deletingDepartmentId !== null}
+                  >
+                    {deletingDepartmentId ===
+                    departmentToDelete.departmentId ? (
+                      <>
+                        <span
+                          className="spinner-border spinner-border-sm me-2"
+                          aria-hidden="true"
+                        ></span>
+                        Deleting...
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-trash me-2"></i>
+                        Delete Department
+                      </>
+                    )}
+                  </button>
                 </div>
-              </form>
+              </div>
             </div>
-          )}
+          </div>
+        )}
+        {/* Dashboard Statistics */}
+        {activePage === "dashboard" && (
+          <Dashboard
+            // Employee statistics
+            employees={employees}
+            loadingEmployees={loadingEmployees}
+            // Department statistics
+            departments={departments}
+            loadingDepartments={loadingDepartments}
+          />
+        )}
 
-          {/* Employee Table */}
-          {loadingEmployees ? (
-            <p>Loading employees...</p>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-hover align-middle">
-                <thead className="table-light">
-                  <tr>
-                    <th>ID</th>
-                    <th>Name</th>
-                    <th>Job Title</th>
-                    <th>Email</th>
-                    <th>Phone Number</th>
-                    <th>Salary</th>
-                    <th>Department</th>
-                    <th>Hire Date</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
+        {/* Employee List */}
+        {activePage === "employees" && (
+          <EmployeeList
+            employees={employees}
+            departments={departments}
+            filteredEmployees={filteredEmployees}
+            loadingEmployees={loadingEmployees}
+            searchTerm={searchTerm}
+            setSearchTerm={setSearchTerm}
+            showEmployeeForm={showEmployeeForm}
+            setShowEmployeeForm={setShowEmployeeForm}
+            savingEmployee={savingEmployee}
+            savingEdit={savingEdit}
+            newEmployee={newEmployee}
+            setNewEmployee={setNewEmployee}
+            editingEmployeeId={editingEmployeeId}
+            setEditingEmployeeId={setEditingEmployeeId}
+            handleEmployeeChange={handleEmployeeChange}
+            handleAddEmployee={handleAddEmployee}
+            handleUpdateEmployee={handleUpdateEmployee}
+            handleEditClick={handleEditClick}
+            handleDeleteEmployee={handleDeleteEmployee}
+            deletingEmployeeId={deletingEmployeeId}
+            formatSalary={formatSalary}
+            INITIAL_EMPLOYEE={INITIAL_EMPLOYEE}
+          />
+        )}
 
-                <tbody>
-                  {filteredEmployees.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan="9"
-                        className="text-center text-secondary py-4"
-                      >
-                        {employees.length === 0
-                          ? 'No employees found.'
-                          : 'No matching employees found.'}
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredEmployees.map((employee) => (
-                      <tr key={employee.employeeId}>
-                        <td>{employee.employeeId}</td>
+        {/* Departments Page */}
+        {activePage === "departments" && (
+          <DepartmentList
+            // Department data
+            departments={departments}
+            loadingDepartments={loadingDepartments}
+            // Department form states
+            showDepartmentForm={showDepartmentForm}
+            setShowDepartmentForm={setShowDepartmentForm}
+            savingDepartment={savingDepartment}
+            newDepartment={newDepartment}
+            // Department form handlers
+            handleDepartmentChange={handleDepartmentChange}
+            handleAddDepartment={handleAddDepartment}
+            // Edit Department props
+            handleEditDepartment={handleEditDepartment}
+            editingDepartmentId={editingDepartmentId}
+            savingDepartmentEdit={savingDepartmentEdit}
+            handleUpdateDepartment={handleUpdateDepartment}
+            // Handle canceling Department form
+            handleCancelDepartment={handleCancelDepartment}
+            // Department deletion props
+            handleDeleteDepartment={handleDeleteDepartment}
+            deletingDepartmentId={deletingDepartmentId}
+          />
+        )}
 
-                        <td>
-                          {employee.firstName} {employee.lastName}
-                        </td>
+        {/* Attendance Page */}
+        {activePage === "attendance" && (
+          <div className="card border-0 shadow-sm p-4 mt-4">
+            <h5 className="fw-bold">Attendance</h5>
+            <p className="text-secondary mb-0">
+              Attendance management will be available here.
+            </p>
+          </div>
+        )}
 
-                        <td>{employee.jobTitle}</td>
-
-                        <td>{employee.email}</td>
-
-                        <td>{employee.phoneNumber || '-'}</td>
-
-                        <td className="text-nowrap fw-semibold">
-                          {formatSalary(employee.salary)}
-                        </td>
-
-                        <td>{employee.department || '-'}</td>
-
-                        <td>{employee.hireDate}</td>
-
-                        <td>
-                          <div className="d-flex gap-2">
-                            <button
-                              className="btn btn-sm btn-outline-primary"
-                              onClick={() => handleEditClick(employee)}
-                            >
-                              <i className="bi bi-pencil-square me-1"></i>
-                              Edit
-                            </button>
-
-                            <button
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={() =>
-                                handleDeleteEmployee(employee.employeeId)
-                              }
-                            >
-                              <i className="bi bi-trash me-1"></i>
-                              Delete
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        {/* Settings Page */}
+        {activePage === "settings" && (
+          <div className="card border-0 shadow-sm p-4 mt-4">
+            <h5 className="fw-bold">Settings</h5>
+            <p className="text-secondary mb-0">
+              Application settings will be available here.
+            </p>
+          </div>
+        )}
       </main>
     </div>
-  )
+  );
 }
 
-export default App
+export default App;

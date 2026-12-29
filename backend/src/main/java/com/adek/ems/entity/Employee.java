@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-
+import jakarta.validation.constraints.Pattern;
 @Entity
 @Table(name = "employees")
 public class Employee {
@@ -23,6 +23,10 @@ public class Employee {
     @Column(name = "email", nullable = false, unique = true, length = 100)
     private String email;
 
+    @Pattern(
+    regexp = "^[0-9+()\\-]*$",
+    message = "Phone number can only contain numbers and phone symbols."
+)
     @Column(name = "phone_number", length = 20)
     private String phoneNumber;
 
