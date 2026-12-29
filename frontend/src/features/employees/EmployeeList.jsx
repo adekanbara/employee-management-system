@@ -77,7 +77,8 @@ function EmployeeList({
             if (showEmployeeForm && !editingEmployeeId) {
               setShowEmployeeForm(false);
             } else {
-              // Reset form before opening Add Employee
+              // Reset search and form before opening Add Employee
+              setSearchTerm("");
               setEditingEmployeeId(null);
               setNewEmployee(INITIAL_EMPLOYEE);
               setShowEmployeeForm(true);
@@ -92,39 +93,41 @@ function EmployeeList({
         </button>
       </div>
 
-      {/* Employee Search */}
-      <div className="row mb-4">
-        <div className="col-md-6">
-          <label className="form-label fw-semibold">Search Employee</label>
+      {/* Employee Search - hide when Add/Edit form is open */}
+      {!showEmployeeForm && (
+        <div className="row mb-4">
+          <div className="col-md-6">
+            <label className="form-label fw-semibold">Search Employee</label>
 
-          <div className="input-group">
-            {/* Search icon */}
-            <span className="input-group-text">
-              <i className="bi bi-search"></i>
-            </span>
+            <div className="input-group">
+              {/* Search icon */}
+              <span className="input-group-text">
+                <i className="bi bi-search"></i>
+              </span>
 
-            {/* Employee search input */}
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Search employee..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+              {/* Employee search input */}
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Search employee..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
 
-            {/* Clear search button */}
-            {searchTerm && (
-              <button
-                type="button"
-                className="btn btn-outline-secondary"
-                onClick={() => setSearchTerm("")}
-              >
-                Clear
-              </button>
-            )}
+              {/* Clear search button */}
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => setSearchTerm("")}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
       {/* Employee form card */}
       {showEmployeeForm && (
         <div ref={employeeFormRef} className="card border bg-light p-4 mb-4">
