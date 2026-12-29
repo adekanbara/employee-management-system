@@ -1,11 +1,16 @@
 import { useState, useEffect } from "react";
 import "./App.css";
-import Sidebar from "./components/Sidebar";
-import Header from "./components/Header";
-import Dashboard from "./components/Dashboard";
-import EmployeeList from "./components/EmployeeList";
-import DepartmentList from "./components/DepartmentList";
-import Notification from "./components/Notification";
+// Layout components
+import Sidebar from "./components/layout/Sidebar";
+import Header from "./components/layout/Header";
+
+// Common components
+import Notification from "./components/common/Notification";
+
+// Feature components
+import Dashboard from "./features/dashboard/Dashboard";
+import EmployeeList from "./features/employees/EmployeeList";
+import DepartmentList from "./features/departments/DepartmentList";
 const API_URL = "http://localhost:8080/api";
 const isTokenExpired = (token) => {
   try {
