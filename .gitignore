@@ -27,3 +27,10 @@ Thumbs.db
 # Postman local workspace
 .postman/
 postman/globals/
+# Local database backups
+*_BACKUP.*
+*_backup.*
+*.dmp
+*.dbf
+# Local-only SQL scripts
+database/LOCAL_ONLY_*.sql
