@@ -8,20 +8,49 @@ import org.springframework.stereotype.Service;
 import com.adek.ems.entity.Employee;
 import com.adek.ems.exception.DuplicateEmailException;
 import com.adek.ems.repository.EmployeeRepository;
+import com.adek.ems.repository.EmployeeUserMapRepository;
+import com.adek.ems.repository.UserRepository;
 
 @Service
 public class EmployeeService {
 
         private final EmployeeRepository employeeRepository;
+        private final EmployeeUserMapRepository employeeUserMapRepository;
+        private final UserRepository userRepository;
 
-        // Constructor injection
-        public EmployeeService(EmployeeRepository employeeRepository) {
+        // Constructor injection for all required repositories
+        public EmployeeService(
+                        EmployeeRepository employeeRepository,
+                        EmployeeUserMapRepository employeeUserMapRepository,
+                        UserRepository userRepository) {
                 this.employeeRepository = employeeRepository;
+                this.employeeUserMapRepository = employeeUserMapRepository;
+                this.userRepository = userRepository;
         }
 
         // Get all employees
         public List<Employee> getAllEmployees() {
                 return employeeRepository.findAll();
+        }
+
+        // Get employees from the manager's own department
+        public List<Employee> getEmployeesByManagerDepartment(String username) {
+
+                // Find the manager's login account
+                var user = userRepository.findByUsername(username)
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "Manager account not found."));
+
+                // Find the employee linked to the manager account
+                var mapping = employeeUserMapRepository.findByUser_Id(user.getId())
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "Manager account is not linked to an employee."));
+
+                // Get the manager's department
+                String department = mapping.getEmployee().getDepartment();
+
+                // Find employees in the same department
+                return employeeRepository.findByDepartment(department);
         }
 
         // Get employee by ID

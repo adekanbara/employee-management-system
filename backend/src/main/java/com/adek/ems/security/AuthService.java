@@ -10,31 +10,40 @@ import org.springframework.stereotype.Service;
 @Service
 public class AuthService {
 
-    private final AuthenticationManager authenticationManager;
-    private final JwtService jwtService;
+        private final AuthenticationManager authenticationManager;
+        private final JwtService jwtService;
 
-    public AuthService(
-            AuthenticationManager authenticationManager,
-            JwtService jwtService) {
-        this.authenticationManager = authenticationManager;
-        this.jwtService = jwtService;
-    }
+        public AuthService(
+                        AuthenticationManager authenticationManager,
+                        JwtService jwtService) {
+                this.authenticationManager = authenticationManager;
+                this.jwtService = jwtService;
+        }
 
-    public LoginResponse login(LoginRequest request) {
+        public LoginResponse login(LoginRequest request) {
 
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.getUsername(),
-                        request.getPassword()
-                )
-        );
+                // Authenticate the user and retrieve authentication details
+                var authentication = authenticationManager.authenticate(
+                                new UsernamePasswordAuthenticationToken(
+                                                request.getUsername(),
+                                                request.getPassword()));
 
-        String token = jwtService.generateToken(request.getUsername());
+                // Get the user's role from Spring Security authorities
+                String role = authentication.getAuthorities()
+                                .stream()
+                                .findFirst()
+                                .orElseThrow(() -> new IllegalStateException("User role not found"))
+                                .getAuthority()
+                                .replace("ROLE_", "");
 
-        return new LoginResponse(
-                token,
-                request.getUsername(),
-                "Login berhasil"
-        );
-    }
+                // Generate JWT containing username and role
+                String token = jwtService.generateToken(
+                                authentication.getName(),
+                                role);
+
+                return new LoginResponse(
+                                token,
+                                authentication.getName(),
+                                "Login berhasil");
+        }
 }

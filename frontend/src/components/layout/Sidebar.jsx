@@ -3,16 +3,39 @@ function Sidebar({
   setActivePage,
   isMobileSidebarOpen,
   setIsMobileSidebarOpen,
+  userRole,
 }) {
-  // Sidebar navigation menu
+  // Sidebar navigation menu based on user role
   const menuItems = [
+    // All authenticated users can access Dashboard
     { id: "dashboard", label: "Dashboard", icon: "bi-grid" },
-    { id: "employees", label: "Employees", icon: "bi-people" },
-    { id: "departments", label: "Departments", icon: "bi-building" },
+
+    // Employee menu is available to HR and Manager
+    ...(userRole === "HR" || userRole === "MANAGER"
+      ? [{ id: "employees", label: "Employees", icon: "bi-people" }]
+      : []),
+
+    // HR-only administration menus
+    ...(userRole === "HR"
+      ? [
+          {
+            id: "user-accounts",
+            label: "User Accounts",
+            icon: "bi-person-gear",
+          },
+          {
+            id: "employee-user-maps",
+            label: "User Mapping",
+            icon: "bi-person-badge",
+          },
+          { id: "departments", label: "Departments", icon: "bi-building" },
+        ]
+      : []),
+
+    // Attendance and settings are available to all roles for now
     { id: "attendance", label: "Attendance", icon: "bi-calendar-check" },
     { id: "settings", label: "Settings", icon: "bi-gear" },
   ];
-
   return (
     <>
       {/* Dark overlay behind the mobile sidebar */}

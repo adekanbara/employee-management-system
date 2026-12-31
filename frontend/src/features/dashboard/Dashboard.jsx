@@ -1,11 +1,14 @@
 // Dashboard component
 // Display employee and department statistics
 function Dashboard({
+  userRole, // Logged-in user's role
   employees,
   loadingEmployees,
   departments,
   loadingDepartments,
 }) {
+  // Check whether the logged-in user is an Employee
+  const isEmployee = userRole === "EMPLOYEE";
   // Calculate employee count for each department
   const departmentEmployeeCounts = departments.map((department) => {
     // Count employees belonging to this department
@@ -25,16 +28,46 @@ function Dashboard({
       employeePercentage,
     };
   });
+  // Display a personal dashboard for Employee role
+  if (isEmployee) {
+    return (
+      <div className="dashboard-page">
+        <div className="mb-4">
+          <h4 className="fw-bold mb-1">My Dashboard</h4>
+          <p className="text-secondary mb-0">
+            Welcome to your personal employee dashboard.
+          </p>
+        </div>
+
+        <div className="row g-4">
+          <div className="col-md-6 col-xl-3">
+            <div className="card border-0 shadow-sm p-3 h-100 rounded-3">
+              <div className="text-secondary">My Attendance</div>
+              <h2 className="fw-bold mt-2 mb-0 display-6">0</h2>
+              <i className="bi bi-calendar-check fs-3 text-info mt-2"></i>
+              <small className="text-secondary mt-2">
+                Attendance feature coming soon
+              </small>
+            </div>
+          </div>
+
+          <div className="col-md-6 col-xl-3">
+            <div className="card border-0 shadow-sm p-3 h-100 rounded-3">
+              <div className="text-secondary">My Pending Requests</div>
+              <h2 className="fw-bold mt-2 mb-0 display-6">0</h2>
+              <i className="bi bi-clock-history fs-3 text-warning mt-2"></i>
+              <small className="text-secondary mt-2">
+                Request feature coming soon
+              </small>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="dashboard-page">
-      {/* Dashboard welcome section */}
-      <div className="mb-4">
-        <h4 className="fw-bold mb-1">Dashboard Overview</h4>
-        <p className="text-secondary mb-0">
-          Monitor your employee and department information at a glance.
-        </p>
-      </div>
-
       {/* Dashboard statistic cards */}
       <div className="row g-4">
         {/* Total Employees Card */}

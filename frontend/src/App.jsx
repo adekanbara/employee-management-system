@@ -6,7 +6,10 @@ import Header from "./components/layout/Header";
 
 // Common components
 import Notification from "./components/common/Notification";
-
+// Employee–User Mapping page component
+import EmployeeUserMapList from "./features/employee-user-maps/EmployeeUserMapList";
+// User Account Management page
+import UserAccountList from "./features/user-accounts/UserAccountList";
 // Feature components
 import Dashboard from "./features/dashboard/Dashboard";
 import EmployeeList from "./features/employees/EmployeeList";
@@ -21,6 +24,18 @@ const isTokenExpired = (token) => {
     return !payload.exp || payload.exp * 1000 <= Date.now();
   } catch {
     return true;
+  }
+};
+// Read the user's role from the JWT token
+const getUserRole = (token) => {
+  try {
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+    );
+
+    return payload.role || payload.authorities?.[0] || "";
+  } catch {
+    return "";
   }
 };
 const INITIAL_EMPLOYEE = {
@@ -39,9 +54,15 @@ const INITIAL_DEPARTMENT = {
 };
 
 function App() {
-  // Authentication states
+  // Store the logged-in username
   const [username, setUsername] = useState(
     localStorage.getItem("username") || "",
+  );
+
+  // Store the authenticated user's role
+  // Store the authenticated user's role
+  const [userRole, setUserRole] = useState(() =>
+    getUserRole(localStorage.getItem("token") || ""),
   );
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -58,12 +79,22 @@ function App() {
   });
   // Navigation state - stores the currently selected page
   const [activePage, setActivePage] = useState("dashboard");
+  // Restrict HR-only pages to HR accounts
+  useEffect(() => {
+    const hrOnlyPages = ["user-accounts", "employee-user-maps", "departments"];
+
+    if (userRole !== "HR" && hrOnlyPages.includes(activePage)) {
+      setActivePage("dashboard");
+    }
+  }, [userRole, activePage]);
   // Control mobile sidebar visibility
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   // Page titles for sidebar navigation
   const pageTitles = {
     dashboard: "Dashboard",
     employees: "Employees",
+    "user-accounts": "User Accounts",
+    "employee-user-maps": "User Mapping",
     departments: "Departments",
     attendance: "Attendance",
     settings: "Settings",
@@ -196,13 +227,20 @@ function App() {
     }
   };
 
-  // Load employees after login
+  // Load data based on the authenticated user's role
   useEffect(() => {
-    if (isLoggedIn) {
+    if (!isLoggedIn) return;
+
+    // HR and Manager can load employee data
+    if (userRole === "HR" || userRole === "MANAGER") {
       fetchEmployees();
+    }
+
+    // Only HR can load department management data
+    if (userRole === "HR") {
       fetchDepartments();
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, userRole]);
 
   // Handle login
   const handleLogin = async (e) => {
@@ -235,6 +273,9 @@ function App() {
 
       localStorage.setItem("token", data.token);
       localStorage.setItem("username", data.username);
+      // Read and store the role from the new JWT token
+      const role = getUserRole(data.token);
+      setUserRole(role);
 
       setUsername(data.username);
       setIsLoggedIn(true);
@@ -254,6 +295,8 @@ function App() {
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("username");
+    // Clear the authenticated user's role
+    setUserRole("");
 
     setIsLoggedIn(false);
     setUsername("");
@@ -918,6 +961,7 @@ function App() {
         setActivePage={setActivePage}
         isMobileSidebarOpen={isMobileSidebarOpen}
         setIsMobileSidebarOpen={setIsMobileSidebarOpen}
+        userRole={userRole}
       />
 
       {/* Main Content */}
@@ -1103,6 +1147,7 @@ function App() {
         {/* Dashboard Statistics */}
         {activePage === "dashboard" && (
           <Dashboard
+            userRole={userRole} // Logged-in user's role
             // Employee statistics
             employees={employees}
             loadingEmployees={loadingEmployees}
@@ -1111,10 +1156,10 @@ function App() {
             loadingDepartments={loadingDepartments}
           />
         )}
-
         {/* Employee List */}
         {activePage === "employees" && (
           <EmployeeList
+            userRole={userRole}
             employees={employees}
             departments={departments}
             filteredEmployees={filteredEmployees}
@@ -1139,7 +1184,12 @@ function App() {
             INITIAL_EMPLOYEE={INITIAL_EMPLOYEE}
           />
         )}
-
+        {/* User Account Management Page */}
+        {activePage === "user-accounts" && (
+          <UserAccountList setNotification={setNotification} />
+        )}
+        {/* Employee–User Mapping Page */}
+        {activePage === "employee-user-maps" && <EmployeeUserMapList />}
         {/* Departments Page */}
         {activePage === "departments" && (
           <DepartmentList

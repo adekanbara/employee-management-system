@@ -21,7 +21,11 @@ public class User {
     private String password;
 
     @Column(name = "USER_ROLE", nullable = false)
-private String role = "HR";
+    private String role = "HR";
+
+    // Account status: true = Active, false = Inactive.
+    @Column(name = "IS_ACTIVE", nullable = false)
+    private boolean isActive = true;
 
     public User() {
     }
@@ -64,5 +68,13 @@ private String role = "HR";
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public boolean isActive() {
+        return isActive;
+    }
+
+    public void setActive(boolean active) {
+        this.isActive = active;
     }
 }

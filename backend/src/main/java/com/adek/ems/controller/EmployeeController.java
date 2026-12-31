@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.*;
 
 import com.adek.ems.entity.Employee;
 import com.adek.ems.service.EmployeeService;
+import org.springframework.security.core.Authentication;
+import com.adek.ems.dto.ManagerEmployeeResponse;
 
 @RestController
 @RequestMapping("/api/employees")
@@ -21,11 +23,33 @@ public class EmployeeController {
         this.employeeService = employeeService;
     }
 
-    // Get all employees
-    @GetMapping
-    public List<Employee> getAllEmployees() {
-        return employeeService.getAllEmployees();
+    // Get employees based on the logged-in user's role
+@GetMapping
+public List<?> getAllEmployees(Authentication authentication) {
+
+    // Managers can only see employees in their own department.
+    // Salary information is excluded from the response.
+    if (authentication.getAuthorities().stream()
+            .anyMatch(authority -> authority.getAuthority().equals("ROLE_MANAGER"))) {
+
+        return employeeService.getEmployeesByManagerDepartment(
+                        authentication.getName())
+                .stream()
+                .map(employee -> new ManagerEmployeeResponse(
+                        employee.getEmployeeId(),
+                        employee.getFirstName(),
+                        employee.getLastName(),
+                        employee.getEmail(),
+                        employee.getPhoneNumber(),
+                        employee.getJobTitle(),
+                        employee.getHireDate(),
+                        employee.getDepartment()))
+                .toList();
     }
+
+    // HR can see all employee information.
+    return employeeService.getAllEmployees();
+}
 
     // Get employee by ID
     @GetMapping("/{id}")

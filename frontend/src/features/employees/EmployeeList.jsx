@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 function EmployeeList({
+  userRole,
   employees,
   departments,
   filteredEmployees,
@@ -27,7 +28,8 @@ function EmployeeList({
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(5);
   const employeeFormRef = useRef(null);
-
+  // Only HR can manage employee records
+  const canManageEmployees = userRole === "HR";
   useEffect(() => {
     if (editingEmployeeId && showEmployeeForm) {
       employeeFormRef.current?.scrollIntoView({
@@ -68,29 +70,31 @@ function EmployeeList({
         <h5 className="fw-bold mb-0">Employee List</h5>
 
         {/* Add Employee button on the right */}
-        <button
-          type="button"
-          className="btn btn-primary flex-shrink-0"
-          disabled={deletingEmployeeId !== null}
-          onClick={() => {
-            // Close the Add form if it is already open
-            if (showEmployeeForm && !editingEmployeeId) {
-              setShowEmployeeForm(false);
-            } else {
-              // Reset search and form before opening Add Employee
-              setSearchTerm("");
-              setEditingEmployeeId(null);
-              setNewEmployee(INITIAL_EMPLOYEE);
-              setShowEmployeeForm(true);
-            }
-          }}
-        >
-          <i className="bi bi-plus-lg me-2"></i>
-          {/* Change button text based on form state */}
-          {showEmployeeForm && !editingEmployeeId
-            ? "Close Form"
-            : "Add Employee"}
-        </button>
+        {canManageEmployees && (
+          <button
+            type="button"
+            className="btn btn-primary flex-shrink-0"
+            disabled={deletingEmployeeId !== null}
+            onClick={() => {
+              // Close the Add form if it is already open
+              if (showEmployeeForm && !editingEmployeeId) {
+                setShowEmployeeForm(false);
+              } else {
+                // Reset search and form before opening Add Employee
+                setSearchTerm("");
+                setEditingEmployeeId(null);
+                setNewEmployee(INITIAL_EMPLOYEE);
+                setShowEmployeeForm(true);
+              }
+            }}
+          >
+            <i className="bi bi-plus-lg me-2"></i>
+            {/* Change button text based on form state */}
+            {showEmployeeForm && !editingEmployeeId
+              ? "Close Form"
+              : "Add Employee"}
+          </button>
+        )}
       </div>
 
       {/* Employee Search - hide when Add/Edit form is open */}
@@ -128,8 +132,9 @@ function EmployeeList({
           </div>
         </div>
       )}
+
       {/* Employee form card */}
-      {showEmployeeForm && (
+      {canManageEmployees && showEmployeeForm && (
         <div ref={employeeFormRef} className="card border bg-light p-4 mb-4">
           <h5 className="fw-bold mb-1">
             {editingEmployeeId ? "Edit Employee" : "Add New Employee"}
@@ -339,8 +344,8 @@ function EmployeeList({
                 {/* Employee phone number column */}
                 <th className="text-nowrap">Phone Number</th>
                 {/* Salary and hire date columns */}
-                {/* Employee salary column */}
-                <th className="text-nowrap">Salary</th>
+                {/* Only HR can view employee salary */}
+                {canManageEmployees && <th className="text-nowrap">Salary</th>}
 
                 {/* Employee department column */}
                 <th className="text-nowrap">Department</th>
@@ -348,7 +353,9 @@ function EmployeeList({
                 {/* Employee hire date column */}
                 <th className="text-nowrap">Hire Date</th>
                 {/* Employee action column */}
-                <th className="text-center text-nowrap">Actions</th>
+                {canManageEmployees && (
+                  <th className="text-center text-nowrap">Actions</th>
+                )}
               </tr>
             </thead>
 
@@ -356,7 +363,10 @@ function EmployeeList({
               {filteredEmployees.length === 0 ? (
                 <tr>
                   {/* Empty employee table message */}
-                  <td colSpan="10" className="text-center text-secondary py-5">
+                  <td
+                    colSpan={canManageEmployees ? 10 : 8}
+                    className="text-center text-secondary py-5"
+                  >
                     {employees.length === 0
                       ? "No employees found."
                       : "No matching employees found."}
@@ -383,9 +393,12 @@ function EmployeeList({
                     <td className="text-nowrap">
                       {employee.phoneNumber || "-"}
                     </td>
-                    <td className="text-nowrap fw-semibold">
-                      {formatSalary(employee.salary)}
-                    </td>
+                    {/* Only HR can view employee salary */}
+                    {canManageEmployees && (
+                      <td className="text-nowrap fw-semibold">
+                        {formatSalary(employee.salary)}
+                      </td>
+                    )}
                     {/* Employee department */}
                     <td className="text-nowrap">
                       {employee.department || "-"}
@@ -393,40 +406,41 @@ function EmployeeList({
                     {/* Hire date */}
                     <td className="text-nowrap">{employee.hireDate || "-"}</td>
                     {/* Employee action buttons */}
-                    {/* Employee action buttons */}
-                    <td>
-                      <div className="d-flex gap-2 flex-nowrap">
-                        <button
-                          className="btn btn-sm btn-outline-primary"
-                          disabled={deletingEmployeeId !== null}
-                          onClick={() => handleEditClick(employee)}
-                        >
-                          <i className="bi bi-pencil-square me-1"></i>
-                          Edit
-                        </button>
+                    {canManageEmployees && (
+                      <td>
+                        <div className="d-flex gap-2 flex-nowrap">
+                          <button
+                            className="btn btn-sm btn-outline-primary"
+                            disabled={deletingEmployeeId !== null}
+                            onClick={() => handleEditClick(employee)}
+                          >
+                            <i className="bi bi-pencil-square me-1"></i>
+                            Edit
+                          </button>
 
-                        <button
-                          className="btn btn-sm btn-outline-danger"
-                          disabled={deletingEmployeeId !== null}
-                          onClick={() => handleDeleteEmployee(employee)}
-                        >
-                          {deletingEmployeeId === employee.employeeId ? (
-                            <>
-                              <span
-                                className="spinner-border spinner-border-sm me-1"
-                                aria-hidden="true"
-                              ></span>
-                              Deleting...
-                            </>
-                          ) : (
-                            <>
-                              <i className="bi bi-trash me-1"></i>
-                              Delete
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </td>
+                          <button
+                            className="btn btn-sm btn-outline-danger"
+                            disabled={deletingEmployeeId !== null}
+                            onClick={() => handleDeleteEmployee(employee)}
+                          >
+                            {deletingEmployeeId === employee.employeeId ? (
+                              <>
+                                <span
+                                  className="spinner-border spinner-border-sm me-1"
+                                  aria-hidden="true"
+                                ></span>
+                                Deleting...
+                              </>
+                            ) : (
+                              <>
+                                <i className="bi bi-trash me-1"></i>
+                                Delete
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

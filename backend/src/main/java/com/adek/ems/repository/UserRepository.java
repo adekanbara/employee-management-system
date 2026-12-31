@@ -13,4 +13,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
 
     Optional<User> findByUsernameOrEmail(String username, String email);
+
+    // Check duplicate username when updating an account.
+    boolean existsByUsernameAndIdNot(String username, Long id);
+
+    // Check duplicate email when updating an account.
+    boolean existsByEmailAndIdNot(String email, Long id);
 }

@@ -22,8 +22,12 @@ public class CustomUserDetailsService implements UserDetailsService {
             throws UsernameNotFoundException {
 
         User user = userRepository.findByUsernameOrEmail(username, username)
-                .orElseThrow(() ->
-                        new UsernameNotFoundException("User tidak ditemukan"));
+                .orElseThrow(() -> new UsernameNotFoundException("User tidak ditemukan"));
+
+        // Reject inactive accounts during authentication.
+        if (!user.isActive()) {
+            throw new UsernameNotFoundException("Akun tidak aktif");
+        }
 
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getUsername())
